@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SemiSpread — Semiconductor Options Trading Game</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top Header Bar -->
+      <header class="top-bar">
+        <div class="brand">
+          <div class="brand-mark">SS</div>
+          <div>
+            <div class="brand-title">SemiSpread</div>
+            <div class="brand-sub">Semi Options Sim · Nov 27 – Dec 4, 2026</div>
+          </div>
+        </div>
+
+        <div class="turn-status">
+          <div id="turn-badge" class="turn-badge">Turn 0: Sunday Setup</div>
+          <div id="turn-timeline" class="turn-timeline"></div>
+        </div>
+
+        <div class="account-metrics">
+          <div class="metric">
+            <span class="metric-label">Net Liq Value</span>
+            <span id="metric-nlv" class="metric-value">$10,000.00</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Buying Power</span>
+            <span id="metric-bp" class="metric-value">$10,000.00</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Open Unrealized P&L</span>
+            <span id="metric-upnl" class="metric-value">$0.00</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-scorecard" class="btn btn-secondary hidden">Scorecard</button>
+          <button id="btn-next-turn" class="btn btn-primary">Advance to Next Turn →</button>
+        </div>
+      </header>
+
+      <!-- Main 3-Column Trading Terminal -->
+      <main class="terminal-grid">
+        <!-- Left Panel: Watchlist & Price Chart -->
+        <section class="panel panel-left">
+          <div class="panel-header">
+            <h2>Semiconductor Watchlist</h2>
+            <span class="panel-hint">Click ticker to trade</span>
+          </div>
+          <div class="selected-chart-card">
+            <div class="chart-header">
+              <div>
+                <span id="chart-ticker" class="chart-ticker">NVDA</span>
+                <span id="chart-company" class="chart-company">NVIDIA</span>
+              </div>
+              <div class="chart-price-wrap">
+                <span id="chart-spot" class="chart-spot">$150.49</span>
+                <span id="chart-chg" class="chart-chg neutral">—</span>
+              </div>
+            </div>
+            <div id="main-price-chart" class="main-price-chart"></div>
+          </div>
+          <div class="watchlist-wrap">
+            <table class="watchlist-table">
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th class="num">Spot</th>
+                  <th class="num">1D %</th>
+                  <th class="num">IV (σ)</th>
+                  <th class="num">Trend</th>
+                </tr>
+              </thead>
+              <tbody id="watchlist-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Center Panel: Spread Builder (Trade Ticket) -->
+        <section class="panel panel-center">
+          <div class="panel-header">
+            <h2>Spread Builder</h2>
+            <span id="ticket-step-info" class="panel-hint">T = 5/252 · $0.03/sh slippage</span>
+          </div>
+
+          <div id="ticket-body" class="ticket-body">
+            <!-- Step 1: Ticker Summary -->
+            <div class="ticket-ticker-bar">
+              <div>
+                <span class="step-tag">1. Ticker</span>
+                <strong id="ticket-ticker">NVDA</strong>
+                <span id="ticket-company" class="muted">NVIDIA</span>
+              </div>
+              <div class="ticket-spot-info">
+                <span id="ticket-spot" class="mono">$150.49</span>
+                <span id="ticket-iv" class="iv-badge iv-med">IV 62.4%</span>
+                <span id="ticket-strike-step" class="muted">ΔK $2.50</span>
+              </div>
+            </div>
+
+            <!-- Step 2: Strategy Pills -->
+            <div class="ticket-section">
+              <div class="section-label"><span class="step-tag">2. Strategy</span> Vertical Spread</div>
+              <div id="strategy-pills" class="strategy-pills"></div>
+              <div id="strategy-desc" class="strategy-desc"></div>
+            </div>
+
+            <!-- Step 3: Strikes -->
+            <div class="ticket-section">
+              <div class="section-label">
+                <span class="step-tag">3. Strikes</span>
+                <span class="muted">±15% around spot</span>
+              </div>
+              <div class="strikes-row">
+                <label class="strike-field">
+                  <span>K<sub>low</sub> (Lower Strike)</span>
+                  <select id="select-klow"></select>
+                </label>
+                <label class="strike-field">
+                  <span>K<sub>high</sub> (Upper Strike)</span>
+                  <select id="select-khigh"></select>
+                </label>
+              </div>
+              <div id="legs-summary" class="legs-summary"></div>
+            </div>
+
+            <!-- Step 4: Quantity Slider -->
+            <div class="ticket-section">
+              <div class="section-label qty-header">
+                <span><span class="step-tag">4. Quantity</span> Contracts</span>
+                <span id="qty-display" class="mono strong">1 contract (100 sh)</span>
+              </div>
+              <input id="qty-slider" type="range" min="1" max="10" value="1" />
+              <div class="qty-bounds">
+                <span>1</span>
+                <span id="qty-max-label" class="muted">Max affordable: 10</span>
+                <span>10</span>
+              </div>
+            </div>
+
+            <!-- Live Payoff Preview Box -->
+            <div class="payoff-box">
+              <div class="payoff-metrics">
+                <div class="pm-item">
+                  <span id="pm-cost-label" class="pm-label">Net Debit</span>
+                  <span id="pm-cost-val" class="pm-val mono">$0.00</span>
+                </div>
+                <div class="pm-item">
+                  <span class="pm-label">Collateral</span>
+                  <span id="pm-collat-val" class="pm-val mono">$0.00</span>
+                </div>
+                <div class="pm-item">
+                  <span class="pm-label">Max Profit</span>
+                  <span id="pm-maxp-val" class="pm-val mono pos">$0.00</span>
+                </div>
+                <div class="pm-item">
+                  <span class="pm-label">Max Loss</span>
+                  <span id="pm-maxl-val" class="pm-val mono neg">$0.00</span>
+                </div>
+                <div class="pm-item">
+                  <span class="pm-label">Break-Even</span>
+                  <span id="pm-be-val" class="pm-val mono">$0.00</span>
+                </div>
+              </div>
+              <div id="payoff-diagram" class="payoff-diagram"></div>
+              <div id="order-error" class="order-error hidden"></div>
+              <button id="btn-place-order" class="btn btn-order">Place Spread Order</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Panel: Active Positions & Turn Log -->
+        <section class="panel panel-right">
+          <div class="panel-header">
+            <h2>Active Positions (<span id="open-count">0</span>)</h2>
+            <span id="realized-summary" class="panel-hint">Realized: $0.00</span>
+          </div>
+
+          <div id="positions-list" class="positions-list">
+            <div class="empty-state">No open spreads yet. Build a vertical spread to get started.</div>
+          </div>
+
+          <div class="closed-section">
+            <div class="subpanel-header">
+              <span>Closed & Settled (<span id="closed-count">0</span>)</span>
+            </div>
+            <div id="closed-list" class="closed-list">
+              <div class="empty-state small">No closed trades yet.</div>
+            </div>
+          </div>
+
+          <div class="feed-section">
+            <div class="subpanel-header">
+              <span>Market Feed & Turn Recap</span>
+            </div>
+            <div id="turn-log" class="turn-log"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Post-Game Scorecard Modal -->
+    <div id="scorecard-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>Week Settled — Final Performance Scorecard</h2>
+            <p class="muted">Nov 27 – Dec 4, 2026 · Expiration Settlement (T = 0)</p>
+          </div>
+          <button id="btn-close-modal" class="btn-icon" aria-label="Close">✕</button>
+        </div>
+
+        <div id="scorecard-kpis" class="scorecard-kpis"></div>
+        <div id="scorecard-highlights" class="scorecard-highlights"></div>
+
+        <div class="scorecard-audit">
+          <h3>Trade-by-Trade Audit</h3>
+          <div id="scorecard-table-wrap" class="scorecard-table-wrap"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-replay" class="btn btn-primary">↻ Replay Week</button>
+          <button id="btn-dismiss-modal" class="btn btn-secondary">Inspect Board</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
