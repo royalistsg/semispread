@@ -64,6 +64,7 @@ const el = {
   metricUpnl: document.getElementById('metric-upnl'),
   btnNextTurn: document.getElementById('btn-next-turn'),
   btnScorecard: document.getElementById('btn-scorecard'),
+  btnGuide: document.getElementById('btn-guide'),
 
   chartTicker: document.getElementById('chart-ticker'),
   chartCompany: document.getElementById('chart-company'),
@@ -110,6 +111,9 @@ const el = {
   btnCloseModal: document.getElementById('btn-close-modal'),
   btnDismissModal: document.getElementById('btn-dismiss-modal'),
   btnReplay: document.getElementById('btn-replay'),
+  guideModal: document.getElementById('guide-modal'),
+  btnCloseGuide: document.getElementById('btn-close-guide'),
+  btnGotItGuide: document.getElementById('btn-got-it-guide'),
 };
 
 function getStock(ticker) {
@@ -782,6 +786,9 @@ el.btnScorecard.addEventListener('click', openScorecardModal);
 el.btnCloseModal.addEventListener('click', () => el.scorecardModal.classList.add('hidden'));
 el.btnDismissModal.addEventListener('click', () => el.scorecardModal.classList.add('hidden'));
 el.btnReplay.addEventListener('click', resetGame);
+el.btnGuide.addEventListener('click', () => el.guideModal.classList.remove('hidden'));
+el.btnCloseGuide.addEventListener('click', () => el.guideModal.classList.add('hidden'));
+el.btnGotItGuide.addEventListener('click', () => el.guideModal.classList.add('hidden'));
 
 // Initialize
 pickDefaultStrikes(getStock(state.selectedTicker), state.selectedStrategy);

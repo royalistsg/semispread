@@ -39,6 +39,7 @@
         </div>
 
         <div class="header-actions">
+          <button id="btn-guide" class="btn btn-secondary">? How to Play</button>
           <button id="btn-scorecard" class="btn btn-secondary hidden">Scorecard</button>
           <button id="btn-next-turn" class="btn btn-primary">Advance to Next Turn →</button>
         </div>
@@ -226,6 +227,54 @@
         <div class="modal-footer">
           <button id="btn-replay" class="btn btn-primary">↻ Replay Week</button>
           <button id="btn-dismiss-modal" class="btn btn-secondary">Inspect Board</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Guide Modal -->
+    <div id="guide-modal" class="modal-backdrop hidden">
+      <div class="modal-card guide-card">
+        <div class="modal-header">
+          <div>
+            <h2>How to Play &amp; Win SemiSpread</h2>
+            <p class="muted">1 Trading Week · $10,000 Starting Bankroll · Nov 27 – Dec 4, 2026</p>
+          </div>
+          <button id="btn-close-guide" class="btn-icon" aria-label="Close">✕</button>
+        </div>
+
+        <div class="guide-grid">
+          <div class="guide-section">
+            <h3>1. Core Loop (6 Turns)</h3>
+            <ul>
+              <li><strong>Turn 0 (Sunday Setup):</strong> Markets are closed. Review Friday Nov 27 closes &amp; baseline IV, then build your opening spreads for Monday.</li>
+              <li><strong>Turns 1–4 (Mon–Thu Close):</strong> Click <em>Advance to Next Turn</em> to reveal each day's 4:00 PM close. Open spreads reprice via Black-Scholes-Merton. You can <strong>Close Early</strong> to lock in profits/cut losses, open new spreads, or hold.</li>
+              <li><strong>Turn 5 (Fri Dec 4 Expiration):</strong> All remaining spreads settle automatically at intrinsic value (<code>T = 0</code>, <code>$0.00</code> slippage).</li>
+            </ul>
+          </div>
+
+          <div class="guide-section">
+            <h3>2. Choosing the Right Vertical Spread</h3>
+            <ul>
+              <li><strong class="pos">Bull Call (Debit):</strong> Buy lower call + sell higher call. Best when you expect a sharp rally above <code>K_high</code>.</li>
+              <li><strong class="pos">Bull Put (Credit):</strong> Sell higher put + buy lower put. Wins if the stock rises <em>or moves sideways</em> above <code>K_high</code>.</li>
+              <li><strong class="neg">Bear Put (Debit):</strong> Buy higher put + sell lower put. Best when you expect a sell-off below <code>K_low</code>.</li>
+              <li><strong class="neg">Bear Call (Credit):</strong> Sell lower call + buy higher call. Wins if the stock drops <em>or stays flat</em> below <code>K_low</code>.</li>
+            </ul>
+          </div>
+
+          <div class="guide-section guide-win">
+            <h3>3. Strategy Tips to Win</h3>
+            <ul>
+              <li><strong>Don't Get Greedy Mid-Week:</strong> Semiconductor stocks can swing violently into Friday. If a spread is up <strong>+50% to +70%</strong> on Tuesday or Wednesday, consider clicking <strong>Close Early</strong>—waiting for expiration risks a late-week reversal wiping out your gains.</li>
+              <li><strong>Sell High IV, Buy Low IV:</strong> High-IV names (like <code>MU 81.7%</code>, <code>AMD 64.0%</code>, <code>AVGO 63.3%</code>) pay richer upfront premiums for <strong>Credit Spreads</strong>, while lower-IV names (<code>TXN 36.0%</code>, <code>ASML 42.0%</code>) have cheaper <strong>Debit Spreads</strong>.</li>
+              <li><strong>Watch the Volatility Shock:</strong> Sharp daily drops trigger an IV spike on puts. Hedging bullish positions with a Bear Put spread—or taking profits before Friday—protects your Net Liquidation Value.</li>
+              <li><strong>Mind Slippage &amp; Collateral:</strong> Mid-week opens/closes cost <code>$0.03/share</code> (<code>$3/contract</code>). Keep some Buying Power in reserve so you can adapt mid-week.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-got-it-guide" class="btn btn-primary">Got It — Start Trading</button>
         </div>
       </div>
     </div>
