@@ -1,5 +1,6 @@
 import {
   CONTRACT_MULTIPLIER,
+  SLIPPAGE_PER_SHARE,
   STARTING_BANKROLL,
   STOCKS,
   STRATEGIES,
@@ -9,6 +10,7 @@ import {
 import {
   checkEarlyAssignment,
   computeExpirationPayoffCurve,
+  computeLegPremiums,
   computeOrderPreview,
   evaluatePosition,
   generateStrikeGrid,
@@ -342,15 +344,6 @@ function renderTradeTicket() {
     .map((k) => `<option value="${k}" ${k === state.kHigh ? 'selected' : ''}>${fmtMoney(k)}</option>`)
     .join('');
 
-  // Legs summary
-  const legText = {
-    BULL_CALL: `Buy ${fmtMoney(state.kLow)} Call + Sell ${fmtMoney(state.kHigh)} Call`,
-    BULL_PUT: `Sell ${fmtMoney(state.kHigh)} Put + Buy ${fmtMoney(state.kLow)} Put`,
-    BEAR_PUT: `Buy ${fmtMoney(state.kHigh)} Put + Sell ${fmtMoney(state.kLow)} Put`,
-    BEAR_CALL: `Sell ${fmtMoney(state.kLow)} Call + Buy ${fmtMoney(state.kHigh)} Call`,
-  }[state.selectedStrategy];
-  el.legsSummary.textContent = legText;
-
   // Max affordable contracts based on 1-contract preview
   const unitPreview = computeOrderPreview({
     strategyId: state.selectedStrategy,
@@ -388,6 +381,38 @@ function renderTradeTicket() {
     baselineIV: stock.baselineIV,
     prevSpot,
   });
+
+  // Per-leg premiums (mid, before slippage) for each strike
+  const { legs, netMidPerShare } = computeLegPremiums({
+    strategyId: state.selectedStrategy,
+    spot,
+    kLow: state.kLow,
+    kHigh: state.kHigh,
+    turnIndex: state.turnIndex,
+    baselineIV: stock.baselineIV,
+    prevSpot,
+  });
+  const qtyShares = state.contracts * CONTRACT_MULTIPLIER;
+  const legRows = legs
+    .map((leg) => {
+      const cls = leg.cashPerShare >= 0 ? 'pos' : 'neg';
+      const verb = leg.action === 'Buy' ? 'Pay' : 'Receive';
+      const typeLabel = leg.optionType === 'CALL' ? 'Call' : 'Put';
+      return `
+        <div class="leg-row">
+          <span>${leg.action} ${fmtMoney(leg.strike)} ${typeLabel}</span>
+          <span class="mono ${cls}">${verb} ${fmtMoney(leg.mid)}/sh · ${fmtMoney(leg.mid * qtyShares)}</span>
+        </div>`;
+    })
+    .join('');
+  const netCls = netMidPerShare >= 0 ? 'pos' : 'neg';
+  const netVerb = netMidPerShare >= 0 ? 'Net credit' : 'Net debit';
+  el.legsSummary.innerHTML = `
+    ${legRows}
+    <div class="leg-row leg-net">
+      <span>${netVerb} (mid, before $${SLIPPAGE_PER_SHARE.toFixed(2)}/sh slippage)</span>
+      <span class="mono ${netCls}">${fmtMoney(Math.abs(netMidPerShare))}/sh · ${fmtMoney(Math.abs(netMidPerShare) * qtyShares)}</span>
+    </div>`;
 
   if (preview.type === 'CREDIT') {
     el.pmCostLabel.textContent = 'Net Credit';

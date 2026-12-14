@@ -419,3 +419,50 @@ export function computeExpirationPayoffCurve({
 
   return points;
 }
+
+// Leg order for each strategy: [action, strike key]
+const LEG_LAYOUT = {
+  BULL_CALL: [['Buy', 'kLow'], ['Sell', 'kHigh']],
+  BULL_PUT: [['Sell', 'kHigh'], ['Buy', 'kLow']],
+  BEAR_PUT: [['Buy', 'kHigh'], ['Sell', 'kLow']],
+  BEAR_CALL: [['Sell', 'kLow'], ['Buy', 'kHigh']],
+};
+
+/**
+ * Per-leg premium for the Trade Ticket. `mid` is the BSM price per share, before slippage.
+ * `cashPerShare` is negative for a leg you pay for and positive for a leg you receive.
+ */
+export function computeLegPremiums({
+  strategyId,
+  spot,
+  kLow,
+  kHigh,
+  turnIndex,
+  baselineIV,
+  prevSpot = null,
+}) {
+  const strat = STRATEGIES[strategyId];
+  if (!strat) throw new Error(`Unknown strategy: ${strategyId}`);
+
+  const legs = LEG_LAYOUT[strategyId].map(([action, key]) => {
+    const strike = key === 'kLow' ? kLow : kHigh;
+    const mid = priceOption({
+      optionType: strat.optionType,
+      spot,
+      strike,
+      turnIndex,
+      baselineIV,
+      prevSpot,
+    });
+    return {
+      action,
+      optionType: strat.optionType,
+      strike,
+      mid,
+      cashPerShare: action === 'Buy' ? -mid : mid,
+    };
+  });
+
+  const netMidPerShare = legs.reduce((sum, leg) => sum + leg.cashPerShare, 0);
+  return { legs, netMidPerShare };
+}

@@ -893,3 +893,17 @@ input[type="range"] {
 .guide-win h3 {
   color: var(--pos);
 }
+
+.leg-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11px;
+}
+.leg-net {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  font-weight: 600;
+}
