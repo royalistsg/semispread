@@ -21,6 +21,9 @@ import {
   renderSparkline,
 } from './charts.js';
 
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
 const fmtMoney = (n, showSign = false) => {
   const abs = Math.abs(n).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -98,6 +101,7 @@ const el = {
   pmBeVal: document.getElementById('pm-be-val'),
   payoffDiagram: document.getElementById('payoff-diagram'),
   orderError: document.getElementById('order-error'),
+  tradeNotes: document.getElementById('trade-notes'),
   btnPlaceOrder: document.getElementById('btn-place-order'),
 
   openCount: document.getElementById('open-count'),
@@ -498,7 +502,7 @@ function renderPositionsAndFeed() {
           <div class="pos-top">
             <div>
               <span class="pos-title">${pos.ticker} · ${strat.shortLabel}</span>
-              <span class="pos-sub">${pos.contracts}x ${pos.kLow}/${pos.kHigh}</span>
+              <span class="pos-sub">${pos.contracts}x ${pos.kLow}/${pos.kHigh}</span>${pos.notes ? `<div class="pos-notes">${escapeHtml(pos.notes)}</div>` : ''}
             </div>
             <button class="btn-close-pos" data-close-id="${pos.id}">Close Early</button>
           </div>
@@ -589,6 +593,7 @@ function placeOrder() {
     widthTotal: preview.type === 'CREDIT' ? preview.widthTotal : 0,
     peakUnrealizedPnlPct: 0,
     peakTurn: state.turnIndex,
+    notes: el.tradeNotes.value.trim(),
   };
 
   if (pos.type === 'DEBIT') {
@@ -599,6 +604,7 @@ function placeOrder() {
   }
 
   state.openPositions.push(pos);
+  el.tradeNotes.value = '';
   syncPeakCapitalRisked();
   renderAll();
 }
@@ -801,6 +807,7 @@ function openScorecardModal() {
             <th>Strikes</th>
             <th class="num">Qty</th>
             <th>Exit</th>
+            <th>Notes</th>
             <th class="num">Peak MTM</th>
             <th class="num">Final P&L</th>
           </tr>
@@ -815,6 +822,7 @@ function openScorecardModal() {
               <td class="mono">${t.kLow}/${t.kHigh}</td>
               <td class="num mono">${t.contracts}</td>
               <td>${t.closeReason}</td>
+              <td class="notes-cell">${t.notes ? escapeHtml(t.notes) : '<span class="muted">—</span>'}</td>
               <td class="num mono">${fmtPct(t.peakUnrealizedPnlPct)}</td>
               <td class="num mono strong ${t.realizedPnl >= 0 ? 'pos' : 'neg'}">${fmtMoney(t.realizedPnl, true)} (${fmtPct(t.realizedPct)})</td>
             </tr>
@@ -831,6 +839,7 @@ function openScorecardModal() {
 
 function resetGame() {
   state = createInitialState();
+  el.tradeNotes.value = '';
   pickDefaultStrikes(getStock(state.selectedTicker), state.selectedStrategy);
   el.scorecardModal.classList.add('hidden');
   renderAll();

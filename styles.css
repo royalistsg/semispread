@@ -907,3 +907,27 @@ input[type="range"] {
   border-top: 1px solid var(--border, rgba(128, 128, 128, 0.3));
   font-weight: 600;
 }
+
+.trade-notes {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 11px;
+}
+.pos-notes {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted, #8a97ad);
+  white-space: pre-wrap;
+}
+.notes-cell {
+  max-width: 260px;
+  font-size: 11px;
+  white-space: pre-wrap;
+}

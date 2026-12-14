@@ -23,6 +23,16 @@ A turn-based web simulation teaching vertical options spread mechanics (Bull/Bea
 - **Mind Slippage:** Mid-week opens and closes incur `$0.03/share` (`$3.00/contract`) slippage; Friday expiration settlement has `$0.00` slippage.
 - **Watch Early Assignment on Short Puts:** Bull Put and Bear Put spreads have a short put that the holder can exercise before Friday. At each daily close the engine checks whether exercise is rational: deep in-the-money, with time value below `K × (1 − e^(−rT))`. If so, the position is assigned and closed at that close, with the short leg at intrinsic value. Calls are never assigned early because the engine has no dividend data. Deep ITM short puts with days left are the risk; in a scan of strikes 0–8% above spot across the real Nov 27–Dec 4 data, it fired for TSM, ASML, TXN, AMAT, INTC and LRCX on Tue–Thu closes.
 
+## Trade Notes (Journal)
+
+Every order has a **Trade Notes** box on the ticket. Fill it in before you click **Place Spread Order**:
+
+- **Thesis:** one testable sentence with a direction and a reason.
+- **IV:** the ticker's baseline IV, and whether it is high or low versus the others.
+- **Exit rule:** specific conditions, e.g. "close at +50% by Wed close, or stop at −50%".
+
+The notes stay with the position. They show on the open-position card and in the Trade-by-Trade Audit on the final scorecard. Use them to grade each trade on whether you followed your process, not only on the outcome.
+
 ## Running Locally & Testing
 
 ```bash
