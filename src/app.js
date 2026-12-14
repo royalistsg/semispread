@@ -7,6 +7,7 @@ import {
   TURN_RECAPS,
 } from './data.js';
 import {
+  checkEarlyAssignment,
   computeExpirationPayoffCurve,
   computeOrderPreview,
   evaluatePosition,
@@ -604,9 +605,62 @@ function closePositionEarly(posId) {
   renderAll();
 }
 
+/**
+ * Early assignment on short put legs at the daily close. An assigned position
+ * is closed at that close: the short leg is marked at intrinsic, the long leg at market.
+ */
+function processEarlyAssignments() {
+  const turn = state.turnIndex;
+  const stillOpen = [];
+
+  for (const pos of state.openPositions) {
+    const stock = getStock(pos.ticker);
+    const spot = stock.prices[turn];
+    const check = checkEarlyAssignment({
+      strategyId: pos.strategyId,
+      spot,
+      kLow: pos.kLow,
+      kHigh: pos.kHigh,
+      turnIndex: turn,
+      baselineIV: stock.baselineIV,
+      prevSpot: stock.prices[turn - 1],
+    });
+
+    if (!check.assigned) {
+      stillOpen.push(pos);
+      continue;
+    }
+
+    const ev = evaluatePosition(pos, stock, turn, { shortLegAssigned: true });
+    if (pos.type === 'DEBIT') {
+      state.cash += ev.currentValue;
+    } else {
+      state.cash -= ev.buybackCost;
+      state.lockedCollateral -= pos.widthTotal;
+    }
+    state.closedPositions.push({
+      ...pos,
+      closedTurn: turn,
+      closeReason: `Assigned T${turn}`,
+      realizedPnl: ev.pnl,
+      realizedPct: ev.pnlPct,
+    });
+    state.logs.push({
+      turnIndex: turn,
+      text: `Early assignment: ${pos.ticker} ${STRATEGIES[pos.strategyId].shortLabel} ${pos.kLow}/${pos.kHigh} short ${check.shortStrike} put assigned at $${spot.toFixed(2)} (time value $${check.timeValue.toFixed(2)} < $${check.threshold.toFixed(2)}). Position closed at this close.`,
+      isShock: false,
+    });
+  }
+
+  state.openPositions = stillOpen;
+}
+
 function advanceTurn() {
   if (state.turnIndex >= 5) return;
   state.turnIndex += 1;
+
+  // Early assignment check runs before MTM so assigned positions are not marked again
+  processEarlyAssignments();
 
   // Update peak unrealized P&L tracking for open positions
   for (const pos of state.openPositions) {

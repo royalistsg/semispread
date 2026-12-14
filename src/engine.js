@@ -83,9 +83,36 @@ export function priceOption({
 }
 
 /**
- * Per-share mid-price V_t of a vertical spread at a given turn.
+ * Intrinsic value per share of an option at spot.
  */
-export function priceSpreadMid({
+export function intrinsicValue(optionType, spot, strike) {
+  return optionType === 'CALL' ? Math.max(0, spot - strike) : Math.max(0, strike - spot);
+}
+
+/**
+ * Which strike of the spread is the short (sold) leg.
+ * Bull Call: sell K_high call. Bear Call: sell K_low call.
+ * Bull Put: sell K_high put. Bear Put: sell K_low put.
+ */
+export function getShortLegKey(strategyId) {
+  return ['BULL_CALL', 'BULL_PUT'].includes(strategyId) ? 'kHigh' : 'kLow';
+}
+
+/**
+ * Early assignment check on the short leg, run at each daily close (Turns 1-4).
+ *
+ * Model (American-style exercise, rational holder, no dividends):
+ * - Only short PUTS are assignable. An American call on a non-dividend stock is
+ *   never worth exercising early. The engine has no ex-dividend data, so short
+ *   calls are never assigned (dividend-capture assignment is not modelled).
+ * - A holder exercises a put early when its time value is smaller than the
+ *   interest the exercise proceeds (K) would earn over the remaining life:
+ *       timeValue < K * (1 - e^(-r*T))
+ *   This is the standard early-exercise rule of thumb, not a full American
+ *   pricer (no binomial tree). Deep ITM puts close to expiry hit it first.
+ * - Assignment is treated as certain once the rule fires (worst case for the seller).
+ */
+export function checkEarlyAssignment({
   strategyId,
   spot,
   kLow,
@@ -97,7 +124,57 @@ export function priceSpreadMid({
   const strat = STRATEGIES[strategyId];
   if (!strat) throw new Error(`Unknown strategy: ${strategyId}`);
 
-  const pLow = priceOption({
+  const T = getTimeToExpiration(turnIndex);
+  if (T <= 0 || strat.optionType !== 'PUT') {
+    return { assigned: false, reason: 'not-assignable' };
+  }
+
+  const shortStrike = getShortLegKey(strategyId) === 'kHigh' ? kHigh : kLow;
+  const intrinsic = intrinsicValue('PUT', spot, shortStrike);
+  if (intrinsic <= 0) {
+    return { assigned: false, reason: 'out-of-the-money', shortStrike, intrinsic };
+  }
+
+  const putPrice = priceOption({
+    optionType: 'PUT',
+    spot,
+    strike: shortStrike,
+    turnIndex,
+    baselineIV,
+    prevSpot,
+  });
+  const timeValue = putPrice - intrinsic;
+  const threshold = shortStrike * (1 - Math.exp(-RISK_FREE_RATE * T));
+
+  return {
+    assigned: timeValue < threshold,
+    reason: timeValue < threshold ? 'early-exercise-optimal' : 'time-value-remaining',
+    shortStrike,
+    intrinsic,
+    timeValue,
+    threshold,
+  };
+}
+
+/**
+ * Per-share mid-price V_t of a vertical spread at a given turn.
+ * If shortLegAssigned is true, the short leg is marked at intrinsic value
+ * (the holder exercised, so its remaining time value is gone).
+ */
+export function priceSpreadMid({
+  strategyId,
+  spot,
+  kLow,
+  kHigh,
+  turnIndex,
+  baselineIV,
+  prevSpot = null,
+  shortLegAssigned = false,
+}) {
+  const strat = STRATEGIES[strategyId];
+  if (!strat) throw new Error(`Unknown strategy: ${strategyId}`);
+
+  let pLow = priceOption({
     optionType: strat.optionType,
     spot,
     strike: kLow,
@@ -105,7 +182,7 @@ export function priceSpreadMid({
     baselineIV,
     prevSpot,
   });
-  const pHigh = priceOption({
+  let pHigh = priceOption({
     optionType: strat.optionType,
     spot,
     strike: kHigh,
@@ -113,6 +190,14 @@ export function priceSpreadMid({
     baselineIV,
     prevSpot,
   });
+
+  if (shortLegAssigned) {
+    if (getShortLegKey(strategyId) === 'kHigh') {
+      pHigh = intrinsicValue(strat.optionType, spot, kHigh);
+    } else {
+      pLow = intrinsicValue(strat.optionType, spot, kLow);
+    }
+  }
 
   // Bull Call: Buy K_low Call - Sell K_high Call
   // Bear Call: Sell K_low Call - Buy K_high Call -> mid-price is C(K_low) - C(K_high)
@@ -248,7 +333,7 @@ export function computeOrderPreview({
 /**
  * Evaluate an open position at a given turn (Turns 0-4 use MTM with slippage; Turn 5 uses intrinsic with $0 slippage).
  */
-export function evaluatePosition(position, stock, turnIndex) {
+export function evaluatePosition(position, stock, turnIndex, { shortLegAssigned = false } = {}) {
   const spot = stock.prices[turnIndex];
   const prevSpot = turnIndex > 0 ? stock.prices[turnIndex - 1] : null;
   const isExpiration = turnIndex >= 5;
@@ -262,6 +347,7 @@ export function evaluatePosition(position, stock, turnIndex) {
     turnIndex,
     baselineIV: stock.baselineIV,
     prevSpot,
+    shortLegAssigned,
   });
 
   const multiplier = CONTRACT_MULTIPLIER * position.contracts;

@@ -9,6 +9,7 @@ import {
   generateStrikeGrid,
   computeOrderPreview,
   evaluatePosition,
+  checkEarlyAssignment,
 } from '../src/engine.js';
 import { STOCKS } from '../src/data.js';
 
@@ -110,4 +111,81 @@ test('generateStrikeGrid covers +/- 15% around spot', () => {
   assert.ok(strikes[strikes.length - 1] <= 150.49 * 1.15);
   assert.ok(strikes.includes(150));
   assert.ok(strikes.includes(152.5));
+});
+
+test('early assignment: deep ITM short put near expiry is assigned', () => {
+  // Bull Put short leg = K_high 150. Spot 130 on Thu (turn 4): intrinsic 20, time value ~0.
+  const r = checkEarlyAssignment({
+    strategyId: 'BULL_PUT',
+    spot: 130,
+    kLow: 140,
+    kHigh: 150,
+    turnIndex: 4,
+    baselineIV: 0.6,
+    prevSpot: 135,
+  });
+  assert.equal(r.assigned, true);
+  assert.equal(r.shortStrike, 150);
+  assert.equal(r.intrinsic, 20);
+  assert.ok(r.timeValue < r.threshold);
+});
+
+test('early assignment: no assignment when short put is OTM or ATM', () => {
+  const otm = checkEarlyAssignment({
+    strategyId: 'BULL_PUT', spot: 155, kLow: 140, kHigh: 150,
+    turnIndex: 4, baselineIV: 0.6,
+  });
+  assert.equal(otm.assigned, false);
+  assert.equal(otm.reason, 'out-of-the-money');
+
+  const atm = checkEarlyAssignment({
+    strategyId: 'BULL_PUT', spot: 150, kLow: 140, kHigh: 150,
+    turnIndex: 1, baselineIV: 0.6,
+  });
+  assert.equal(atm.assigned, false);
+});
+
+test('early assignment: ITM put with meaningful time value is not assigned', () => {
+  // Spot 145 vs K_high 150 with 4 weeks-ish left (turn 1) keeps time value well above threshold
+  const r = checkEarlyAssignment({
+    strategyId: 'BULL_PUT', spot: 145, kLow: 140, kHigh: 150,
+    turnIndex: 1, baselineIV: 0.6,
+  });
+  assert.ok(r.timeValue > r.threshold);
+  assert.equal(r.assigned, false);
+});
+
+test('early assignment: short calls and expiry are never assigned', () => {
+  const call = checkEarlyAssignment({
+    strategyId: 'BULL_CALL', spot: 200, kLow: 150, kHigh: 155,
+    turnIndex: 4, baselineIV: 0.6,
+  });
+  assert.equal(call.assigned, false);
+  assert.equal(call.reason, 'not-assignable');
+
+  const exp = checkEarlyAssignment({
+    strategyId: 'BULL_PUT', spot: 100, kLow: 140, kHigh: 150,
+    turnIndex: 5, baselineIV: 0.6,
+  });
+  assert.equal(exp.assigned, false);
+});
+
+test('assigned Bull Put is marked with short put at intrinsic', () => {
+  const stock = { prices: [150, 150, 150, 150, 130, 130], baselineIV: 0.6 };
+  const pos = {
+    strategyId: 'BULL_PUT', type: 'CREDIT', kLow: 140, kHigh: 150,
+    contracts: 1, entryCredit: 200, collateralLocked: 800, widthTotal: 1000,
+  };
+  const assigned = evaluatePosition(pos, stock, 4, { shortLegAssigned: true });
+  // Short 150 put marked at intrinsic (20); long 140 put at BSM market, capped at width 10.
+  const longPut = priceOption({ optionType: 'PUT', spot: 130, strike: 140, turnIndex: 4, baselineIV: 0.6, prevSpot: 150 });
+  const expectedVt = Math.min(10, Math.max(0, 20 - longPut));
+  assert.ok(Math.abs(assigned.vt - expectedVt) < 1e-9, `vt=${assigned.vt} expected=${expectedVt}`);
+  assert.ok(Math.abs(assigned.buybackPerShare - (assigned.vt + 0.03)) < 1e-9);
+
+  // Assignment swaps the short put's BSM mark for intrinsic. The gap is the seller's extra cost.
+  // Deep ITM European puts can price below intrinsic (interest on K), so this gap can be positive.
+  const mtm = evaluatePosition(pos, stock, 4);
+  const shortBsm = priceOption({ optionType: 'PUT', spot: 130, strike: 150, turnIndex: 4, baselineIV: 0.6, prevSpot: 150 });
+  assert.ok(Math.abs((assigned.vt - mtm.vt) - (20 - shortBsm)) < 1e-9);
 });
